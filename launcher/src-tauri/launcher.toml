@@ -21,6 +21,15 @@ default_port = 8740
 [inject]
 mode = "args"
 
+# Checked at launch; macOS asks the first time.
+[[permission]]
+kind = "local-network"
+why = "Without it, Frame Ferret cannot find or receive NDI, OMT and SRT sources on your network."
+
+[[permission]]
+kind = "screen-recording"
+why = "Without it, Frame Ferret cannot capture a display or run a virtual one."
+
 # Palette mirrored from Frame Ferret's own control page.
 [app.theme]
 bg = "#14161a"

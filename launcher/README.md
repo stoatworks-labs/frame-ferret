@@ -18,6 +18,11 @@ macOS `.dmg`, Windows `-setup.exe`, Linux `.deb` + `.rpm`.
 > normally. The Windows installer is unsigned: "More info" → "Run anyway". A copy
 > you build yourself is unsigned on macOS too; [SIGNING.md](SIGNING.md) covers it.
 
+On macOS the app asks for **Local Network** and **Screen Recording** access the first time it
+opens. Without the first it can't find or receive sources on your network, and without the
+second it can't capture a display or run a virtual one. If either is off, the app says so when
+it starts, and you can turn it on in System Settings > Privacy & Security.
+
 ## What it does
 
 - Lists bindable network interfaces + a port field (defaults to 8740).
@@ -44,8 +49,8 @@ The staged binary (`src-tauri/bin/frame-ferret[.exe]`) is produced by
 
 The panel/tray shell (`src/`, `src-tauri/src/`, `src-tauri/crates/`,
 `Cargo.lock`) is a file-for-file copy of
-[av-launcher](https://github.com/stoatworks-labs/av-launcher) at `804555c`;
+[av-launcher](https://github.com/stoatworks-labs/av-launcher) at `86f7c69`;
 only `src-tauri/launcher.toml` (config + theme), `tauri.conf.json`,
-`entitlements.plist`, the icons and `scripts/prepare.sh` are app-specific.
+`Info.plist`, `entitlements.plist`, the icons and `scripts/prepare.sh` are app-specific.
 Refresh the shell by copying those files from a newer av-launcher checkout,
 not by editing them here.

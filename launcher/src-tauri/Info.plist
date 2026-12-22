@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!--
+    Merged into the bundle's Info.plist by tauri-bundler.
+
+    Without a usage string, macOS 15 and later can deny a double-clicked app the
+    local network silently: the engine starts, and no source ever appears. It
+    does not show up in development, because a process started from Terminal
+    inherits Terminal's own permission. The engine is this app's child, so the
+    permission it needs is this app's.
+  -->
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>Frame Ferret finds, receives and sends NDI, OMT, SRT and ST 2110 video on your local network.</string>
+  <key>NSBonjourServices</key>
+  <array>
+    <string>_ndi._tcp</string>
+    <string>_omt._tcp</string>
+  </array>
+</dict>
+</plist>

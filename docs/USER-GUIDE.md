@@ -156,7 +156,8 @@ can be sent anywhere Frame Ferret sends. `config/virtual-display.json` is the st
   similar that appears when Frame Ferret starts. Use Output > Identify Displays to be sure.
 - The display exists while Frame Ferret runs and goes when it stops. The same name gets the same
   serial number every time, so macOS remembers where it was arranged.
-- It needs Screen Recording permission, like screen capture.
+- It needs Screen Recording permission, like screen capture. The desktop app asks for it the
+  first time it opens.
 - **Use a whole rate** (25, 30, 50, 60). macOS runs a virtual display at whole rates only: a 59.94
   display runs at 60, and Frame Ferret warns that its capture will drop about one frame every
   17 seconds.
@@ -230,6 +231,7 @@ They're left out of the UI rather than sitting there failing.
 
 | Symptom | Cause |
 | --- | --- |
+| **The desktop app can't see any NDI, OMT or SRT source** | On macOS, check the app is on in System Settings > Privacy & Security > Local Network. It asks the first time it opens, and says so at every start if it's off. |
 | **A stream is on the wrong NIC** | Every node takes an interface — except NDI, whose API has no such parameter. Check for the warning. |
 | **A sink is black but running** | Nothing is routed to it. That is the invariant, not a fault. |
 | **Blue reads 178 over NDI** | NDI's compression. Independent senders land on the same number. |
