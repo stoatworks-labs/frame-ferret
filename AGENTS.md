@@ -203,8 +203,12 @@ proven to reject the 10.11 copy inside the NDI SDK's examples.
   loops, sound 0.1 s longer than the picture, beep within 0.1 ms of the flash
   throughout and flashes 997.5 to 1002.6 ms apart; 59.94 fps, 40 s, within
   4.4 ms. SMPTE bars within 3 levels from HD tagged 709, HD untagged, HD tagged
-  601 and interlaced anamorphic SD. Not run: Windows or Linux with a real
-  file, a long soak, 4K, HDR (warned about, not converted).
+  601 and interlaced anamorphic SD. A 7-minute soak (about 105 loops) kept the
+  beep within 0.3 ms with memory, open files and process count flat; that run
+  had 56 late ticks and one 73 ms gap. Side by side with a plain `test` source
+  for 8 minutes it was 3 late ticks against 4, so those were put down to the
+  machine, which was busy. Not run: Windows or Linux with a real file, hours on
+  end, 4K, HDR (warned about, not converted).
 - **Camera input on macOS (`uvc-in`), with one virtual device (2027-01-01).**
   OBS's virtual camera (BGRA, 1080p60, its still placeholder) into a preview
   and an NDI sender: the picture upright and whole, 402 frames in 8 s received
