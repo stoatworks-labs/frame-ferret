@@ -89,8 +89,8 @@ Still to do here: a ten-minute soak, and audio actually verified.
   virtual display**, as they may absorb most of what it is wanted for. Not
   written for Windows, where they need Windows.Graphics.Capture
 - Syphon / Spout client input
-- Cameras and USB capture (`uvc-in`) on macOS: built, waiting for a picture
-  from a real device. Then its sound, and Media Foundation on Windows
+- Cameras and USB capture (`uvc-in`) on macOS: run with a virtual
+  camera, not yet with a real device. Then its sound, and Media Foundation on Windows
 - A looping video file as a source, with its sound
 - A compressed stream remuxed to SRT without decoding it. The standard NDI SDK
   only hands over decoded pictures, even from an HX camera (compressed

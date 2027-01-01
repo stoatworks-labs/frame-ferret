@@ -197,9 +197,13 @@ proven to reject the 10.11 copy inside the NDI SDK's examples.
   brought the picture back with no press, about 3.2 s after the last frame.
   **Never run with a hardware decoder**, and built but not run on Windows.
 
-**Built, never given a picture:** camera and USB capture input on macOS
-(`uvc-in`). Choosing the device and the mode is tested (17 checks); opening one
-is not. Do not describe it as working.
+- **Camera input on macOS (`uvc-in`), with one virtual device (2027-01-01).**
+  OBS's virtual camera (BGRA, 1080p60, its still placeholder) into a preview
+  and an NDI sender: the picture upright and whole, 402 frames in 8 s received
+  by `ndi_route_probe`, no gap over 60 ms. With the named device missing it
+  sent black with the reason and did not open the laptop's camera.
+  **Never run with real hardware**: not an ATEM, not any MJPEG or YCbCr device,
+  not an unplug and replug, and colour has not been measured.
 
 **Not written at all.** ST 2110-30 audio and -40 ancillary, DeckLink *capture*,
 Spout, the HTML output, both virtual cameras, and window and application

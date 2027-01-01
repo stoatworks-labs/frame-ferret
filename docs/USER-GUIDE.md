@@ -79,7 +79,7 @@ fault, and that's an expensive hour. Every node takes an interface.
 | **Screen and region capture** (Windows) | Built and run on a Windows VM, with Desktop Duplication. Window and application capture aren't written for Windows yet. |
 | **Syphon output** (macOS) | Verified against Resolume's Syphon — a different implementation from the one vendored here. |
 | **Switching NDI receivers** | Point decoders at one virtual source and choose what they see from a page of big buttons. Measured with a software receiver on one Mac: gaps of 11 to 20 ms, no black. Never tried with a hardware decoder. Not in a release yet. |
-| **Cameras and USB capture** (macOS) | Built, but no picture has been through it yet. Not in a release yet. |
+| **Cameras and USB capture** (macOS) | Run with OBS's virtual camera only, never with a real capture device. Not in a release yet. |
 | **Virtual display** (macOS, experimental) | A display other software can output to, sent out over any sink. Run with Resolume Arena's Advanced Output into OMT. Private API — see below. |
 | **Virtual display** (Windows, experimental) | The same, on VirtualDrivers' signed display driver, which you install once. Run on a Windows VM into NDI. New in v0.4.0 — see below. |
 | **Desktop launcher** | Shipped since v0.1.1. Pick an interface and a port, press Start, and it opens the control page. Closing its window hides it to the tray (the menu bar on a Mac) and leaves the engine running. |
@@ -199,7 +199,8 @@ A `uvc-in` node takes a webcam, a USB capture stick or an ATEM Mini's USB output
 of the name, or the whole id if two devices share a name. It has to match exactly one device: a
 laptop's own camera is never used in place of a capture device that is missing.
 
-Unplug the device and its outputs go black with a reason. Plug it back in and it carries on.
+If the device is missing, its outputs are black with a reason, and it starts when the device appears.
+It is built to carry on after being unplugged and plugged back in, but that hasn't been tried.
 
 macOS asks for Camera permission the first time. There's no sound from these nodes yet, and no
 Windows or Linux version.
