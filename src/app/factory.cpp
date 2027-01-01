@@ -3,6 +3,7 @@
 #include "sources/camera_input.h"
 #include "sources/screen_capture.h"
 #include "sources/test_pattern.h"
+#include "sources/video_file.h"
 #include "sources/virtual_display.h"
 #include "transports/ndi.h"
 #include "sinks/decklink.h"
@@ -28,6 +29,7 @@ bool isImplemented(NodeKind kind) {
     case NodeKind::applicationCapture:
     case NodeKind::virtualDisplay:
     case NodeKind::cameraIn:
+    case NodeKind::videoFile:
       return true;
     default:
       return false;
@@ -143,6 +145,21 @@ bool buildNodes(const AppConfig& config, Engine& engine,
         // ScreenCaptureKit (macOS) or Desktop Duplication (Windows): BGRA,
         // full range.
         engine.addSource(std::move(source), PixelFormat::bgra8);
+        ++built;
+        break;
+      }
+
+      case NodeKind::videoFile: {
+        // Converted to the engine's rate by ffmpeg, whatever the node says: it
+        // hands over one frame a tick, and its sound is counted by the frame.
+        NodeConfig atEngineRate = node;
+        atEngineRate.rate = config.rate;
+        auto source = makeVideoFileSource(atEngineRate, reason);
+        if (!source) {
+          failures.push_back({node.id, reason});
+          continue;
+        }
+        engine.addSource(std::move(source), PixelFormat::uyvy8);
         ++built;
         break;
       }

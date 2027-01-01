@@ -22,6 +22,7 @@ const KindEntry kKinds[] = {
     {NodeKind::applicationCapture, "application", true, false},
     {NodeKind::sharedSurfaceIn, "surface-in", true, false},
     {NodeKind::virtualDisplay, "virtual-display", true, false},
+    {NodeKind::videoFile, "file", true, false},
     {NodeKind::cameraIn, "uvc-in", true, false},
     {NodeKind::uvcCamera, "uvc", false, true},
     {NodeKind::sharedSurfaceOut, "surface-out", false, true},

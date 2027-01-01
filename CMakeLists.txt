@@ -40,6 +40,7 @@ add_library(ferret_core STATIC
   src/app/config.cpp
   src/app/ndi_router.cpp
   src/sources/camera_input.cpp
+  src/sources/video_file.cpp
   src/app/engine.cpp
   src/app/factory.cpp
   src/app/node.cpp
@@ -229,7 +230,7 @@ endforeach()
 # for the subprocess layer, a fake ffmpeg for the encoder pick — so the real
 # posix_spawn / CreateProcess path runs on every CI runner, none of which has
 # an ffmpeg. They are handed their own full path, which argv[0] is not.
-foreach(t subprocess ffmpeg)
+foreach(t subprocess ffmpeg video_file)
   add_executable(test_${t} tests/test_${t}.cpp)
   target_link_libraries(test_${t} PRIVATE ferret_core)
   add_test(NAME ${t} COMMAND test_${t} $<TARGET_FILE:test_${t}>)
