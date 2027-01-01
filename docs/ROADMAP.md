@@ -91,7 +91,8 @@ Still to do here: a ten-minute soak, and audio actually verified.
 - Syphon / Spout client input
 - Cameras and USB capture (`uvc-in`) on macOS: run with a virtual
   camera, not yet with a real device. Then its sound, and Media Foundation on Windows
-- A looping video file as a source, with its sound
+- A looping video file as a source, with its sound ✅ done on macOS, not yet
+  run on Windows or Linux with a real file
 - A compressed stream remuxed to SRT without decoding it. The standard NDI SDK
   only hands over decoded pictures, even from an HX camera (compressed
   passthrough is the separately licensed Advanced SDK), so the input would be

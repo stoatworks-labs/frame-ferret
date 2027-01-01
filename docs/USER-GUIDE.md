@@ -79,6 +79,7 @@ fault, and that's an expensive hour. Every node takes an interface.
 | **Screen and region capture** (Windows) | Built and run on a Windows VM, with Desktop Duplication. Window and application capture aren't written for Windows yet. |
 | **Syphon output** (macOS) | Verified against Resolume's Syphon — a different implementation from the one vendored here. |
 | **Switching NDI receivers** | Point decoders at one virtual source and choose what they see from a page of big buttons. Measured with a software receiver on one Mac: gaps of 11 to 20 ms, no black. Never tried with a hardware decoder. Not in a release yet. |
+| **Playing a video file** | Loops with its sound. Measured over NDI on a Mac: sound and picture together to the millisecond after 15 loops, and no frame dropped or repeated at the loop. Needs ffmpeg. Never run on Windows. Not in a release yet. |
 | **Cameras and USB capture** (macOS) | Run with OBS's virtual camera only, never with a real capture device. Not in a release yet. |
 | **Virtual display** (macOS, experimental) | A display other software can output to, sent out over any sink. Run with Resolume Arena's Advanced Output into OMT. Private API — see below. |
 | **Virtual display** (Windows, experimental) | The same, on VirtualDrivers' signed display driver, which you install once. Run on a Windows VM into NDI. New in v0.4.0 — see below. |
@@ -186,6 +187,29 @@ curl -X POST 'http://127.0.0.1:8740/api/router?router=room1&input=camera'
 Switching has been measured on one Mac, with an NDI receiver built on NDI's own SDK: gaps of 11 to
 20 ms, no black frame, and the receiver never reconnected by itself. It hasn't been tried with a
 hardware decoder, and some may show black for a moment or hold the last picture.
+
+## Playing a video file
+
+A `file` node plays a video in a loop, with its sound:
+
+```json
+{ "id": "video", "kind": "file", "target": "/Users/me/Movies/loop.mp4", "width": 1920, "height": 1080 }
+```
+
+It needs ffmpeg, like SRT, and plays whatever your ffmpeg can read. Use a full path. On Windows,
+write it with forward slashes: `"C:/Show/loop.mp4"`.
+
+- The picture is fitted inside `width` and `height` with black bars, never stretched.
+- It plays at the show's `rate`, so a 25 fps file in a 50 fps show plays at the right speed.
+- The sound starts with the picture on every loop. If it's longer than the picture, the end is cut.
+- A still picture works too, and stays up.
+- It starts when Frame Ferret does and runs all the time, whether or not it's on the screens. There's
+  no pause, and choosing it doesn't take it back to the beginning.
+- To change the video, save the new one over the old one under the same name, and the next loop or
+  the one after plays it. Do that with a move or a rename, so that it never reads half a file. The
+  new file should have the same kind of picture, and sound if the old one had it. Tried on a
+  Mac only; Windows may refuse to replace a file that is playing.
+- HDR isn't converted. Export an SDR copy.
 
 ## Cameras and USB capture (macOS)
 
