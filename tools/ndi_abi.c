@@ -31,6 +31,11 @@ int main(void) {
   SHOW_OFF(NDIlib_source_t, p_url_address);
   printf("\n");
 
+  SHOW_SIZE(NDIlib_routing_create_t);
+  SHOW_OFF(NDIlib_routing_create_t, p_ndi_name);
+  SHOW_OFF(NDIlib_routing_create_t, p_groups);
+  printf("\n");
+
   SHOW_SIZE(NDIlib_video_frame_v2_t);
   SHOW_OFF(NDIlib_video_frame_v2_t, xres);
   SHOW_OFF(NDIlib_video_frame_v2_t, yres);

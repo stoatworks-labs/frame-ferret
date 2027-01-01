@@ -13,6 +13,12 @@
   -->
   <key>NSLocalNetworkUsageDescription</key>
   <string>Frame Ferret finds, receives and sends NDI, OMT, SRT and ST 2110 video on your local network.</string>
+  <!--
+    Without this, macOS kills the engine the moment a uvc-in node asks for the
+    camera. Nothing asks unless the config has such a node.
+  -->
+  <key>NSCameraUsageDescription</key>
+  <string>Frame Ferret uses a camera or USB capture device when your configuration has one as a source.</string>
   <key>NSBonjourServices</key>
   <array>
     <string>_ndi._tcp</string>

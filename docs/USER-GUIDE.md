@@ -78,6 +78,8 @@ fault, and that's an expensive hour. Every node takes an interface.
 | **Screen, window, application and region capture** (macOS) | Built and run. A region of interest is a source rect, so a crop costs nothing. |
 | **Screen and region capture** (Windows) | Built and run on a Windows VM, with Desktop Duplication. Window and application capture aren't written for Windows yet. |
 | **Syphon output** (macOS) | Verified against Resolume's Syphon — a different implementation from the one vendored here. |
+| **Switching NDI receivers** | Point decoders at one virtual source and choose what they see from a page of big buttons. Measured with a software receiver on one Mac: gaps of 11 to 20 ms, no black. Never tried with a hardware decoder. Not in a release yet. |
+| **Cameras and USB capture** (macOS) | Built, but no picture has been through it yet. Not in a release yet. |
 | **Virtual display** (macOS, experimental) | A display other software can output to, sent out over any sink. Run with Resolume Arena's Advanced Output into OMT. Private API — see below. |
 | **Virtual display** (Windows, experimental) | The same, on VirtualDrivers' signed display driver, which you install once. Run on a Windows VM into NDI. New in v0.4.0 — see below. |
 | **Desktop launcher** | Shipped since v0.1.1. Pick an interface and a port, press Start, and it opens the control page. Closing its window hides it to the tray (the menu bar on a Mac) and leaves the engine running. |
@@ -134,6 +136,73 @@ encoder is used as given: if it won't open, the node stops with ffmpeg's reason 
 using another.
 
 ---
+
+## Switching the screens: NDI routers
+
+A router is an NDI source with no picture of its own. Set your decoders to it once, and it sends
+them to whichever source you choose. They connect to that source directly, so a camera's video goes
+from the camera to the screens and never passes through this machine.
+
+`config/room-screens.json` is the starting point:
+
+```json
+"routers": [
+  {
+    "id": "room1",
+    "name": "Room 1 Screens",
+    "initial": "powerpoint",
+    "inputs": [
+      { "id": "camera", "label": "Camera", "source": "CAM1" },
+      { "id": "powerpoint", "label": "PowerPoint", "output": "program", "from": "powerpoint" },
+      { "id": "atem", "label": "ATEM", "output": "program", "from": "atem" }
+    ]
+  }
+]
+```
+
+- The `powerpoint` node captures display 1, the second screen, which is where the slide show goes.
+  `frame-ferret screens` lists the displays.
+- `name` is what the decoders see.
+- `source` is an NDI source anywhere on the network. Part of its name is enough if only one source
+  matches. If two do, the button is refused and tells you to use the full name.
+- `output` is one of this config's own `ndi` nodes. Add `from` to say which node feeds it. Buttons
+  that share an `output` switch without the decoders reconnecting.
+- `initial` is the input to start on. If it isn't on the network yet, the router waits for it.
+
+Open `http://<this machine>:8740/show` for the buttons. The page is made for a phone. To reach it
+from another device, run with `--bind` and this machine's address on that network, or choose the
+interface in the launcher. Anyone on that network can then press the buttons, unless you set a
+`token` under `control` and open `/show?token=...`.
+
+If a button can't work, the screens stay as they are and the page says why. If the source on screen
+disappears, it stays selected and comes back when the source does.
+
+Companion, or anything else that can send HTTP, can switch too:
+
+```bash
+curl -X POST 'http://127.0.0.1:8740/api/router?router=room1&input=camera'
+```
+
+Switching has been measured on one Mac, with an NDI receiver built on NDI's own SDK: gaps of 11 to
+20 ms, no black frame, and the receiver never reconnected by itself. It hasn't been tried with a
+hardware decoder, and some may show black for a moment or hold the last picture.
+
+## Cameras and USB capture (macOS)
+
+A `uvc-in` node takes a webcam, a USB capture stick or an ATEM Mini's USB output as a source:
+
+```json
+{ "id": "atem", "kind": "uvc-in", "target": "Blackmagic Design", "width": 1920, "height": 1080, "rate": "50" }
+```
+
+`frame-ferret cameras` lists the devices with the names, ids and modes to use. `target` can be part
+of the name, or the whole id if two devices share a name. It has to match exactly one device: a
+laptop's own camera is never used in place of a capture device that is missing.
+
+Unplug the device and its outputs go black with a reason. Plug it back in and it carries on.
+
+macOS asks for Camera permission the first time. There's no sound from these nodes yet, and no
+Windows or Linux version.
 
 ## The virtual display (macOS, experimental)
 

@@ -4,6 +4,7 @@
 #include <csignal>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 #include <string>
 #include <thread>
 #include <vector>
@@ -21,6 +22,7 @@
 #include "net/interfaces.h"
 #include "transports/ndi.h"
 #include "sinks/decklink.h"
+#include "sources/camera_input.h"
 #include "sources/screen_capture.h"
 #include "transports/omt.h"
 
@@ -142,6 +144,26 @@ ferret::json::Value describeConfig(const ferret::AppConfig& config) {
     routes.set(sink, Value(source));
   }
   out.set("routes", std::move(routes));
+
+  Value routers = Value::array();
+  for (const auto& r : config.routers) {
+    Value router = Value::object();
+    router.set("id", Value(r.id));
+    router.set("name", Value(r.name));
+    router.set("initial", Value(r.initial));
+    Value inputs = Value::array();
+    for (const auto& i : r.inputs) {
+      Value input = Value::object();
+      input.set("id", Value(i.id));
+      input.set("source", Value(i.source));
+      input.set("output", Value(i.output));
+      input.set("from", Value(i.from));
+      inputs.push(std::move(input));
+    }
+    router.set("inputs", std::move(inputs));
+    routers.push(std::move(router));
+  }
+  out.set("routers", std::move(routers));
   return out;
 }
 
@@ -239,14 +261,48 @@ int cmdRun(const std::string& configPath, const std::string& bindOverride,
   if (!prepare(config, engine, failures, warnings, previews)) return 1;
 
   std::string error;
-  if (!engine.start(error)) {
+  // A config of routers alone has no frames to serve, and an engine with no
+  // sinks refuses to start.
+  const bool routersOnly = config.nodes.empty() && !config.routers.empty();
+  if (!routersOnly && !engine.start(error)) {
     ferret::diag::error("engine did not start: %s", error.c_str());
     return 1;
   }
   ferret::diag::info("engine running at %s with %zu nodes",
                      config.rate.label().c_str(), config.nodes.size());
 
-  ferret::ControlApi api(engine, config, failures, warnings, previews);
+  ferret::NdiRouterSet routers(
+      config.routers,
+      {ferret::makeNdiRoute,
+       [&engine](const std::string& output, const std::string& from,
+                 std::string& why) {
+         return engine.router().route(output, from, why);
+       },
+       [&engine](const std::string& output) {
+         return engine.router().routedSource(output);
+       },
+       [&engine](const std::string& source) {
+         return engine.router().sourceConnected(source);
+       },
+       ferret::ndiSenderName});
+  for (const auto& r : routers.status()) {
+    if (!r.unavailable.empty()) {
+      ferret::diag::warn("router %s unavailable: %s", r.id.c_str(),
+                         r.unavailable.c_str());
+    }
+  }
+  std::unique_ptr<ferret::NdiRouterWatcher> watcher;
+  if (!config.routers.empty()) {
+    std::string why;
+    auto watch = ferret::ndiSourceWatch(why);
+    if (watch) {
+      watcher = std::make_unique<ferret::NdiRouterWatcher>(routers,
+                                                           std::move(watch));
+    }
+  }
+
+  ferret::ControlApi api(engine, config, failures, warnings, previews,
+                         routers);
   ferret::HttpServer server;
   if (config.controlPort > 0) {
     if (!ferret::HttpServer::portAvailable(config.controlBind,
@@ -274,6 +330,10 @@ int cmdRun(const std::string& configPath, const std::string& bindOverride,
     }
     std::printf("Control page: http://%s:%d/\n", config.controlBind.c_str(),
                 server.port());
+    if (!config.routers.empty()) {
+      std::printf("Show page:    http://%s:%d/show\n",
+                  config.controlBind.c_str(), server.port());
+    }
   }
 
   // Signal handlers go in HERE, after prepare() has built every node — never
@@ -307,6 +367,7 @@ int cmdRun(const std::string& configPath, const std::string& bindOverride,
 
   std::printf("\nStopping.\n");
   server.stop();
+  watcher.reset();
   engine.stop();
 
   const auto counters = engine.counters();
@@ -492,6 +553,28 @@ int cmdScreens() {
   return 0;
 }
 
+int cmdCameras() {
+  if (!ferret::CameraInput::supported()) {
+    std::printf("%s\n", ferret::CameraInput::unsupportedReason().c_str());
+    return 1;
+  }
+  const auto devices = ferret::CameraInput::list();
+  if (devices.empty()) std::printf("(no cameras or capture devices)\n");
+  for (const auto& d : devices) {
+    std::printf("%s\n  id %s\n", d.name.c_str(), d.id.c_str());
+    // Several pixel formats share a size and rate; one line each is enough.
+    std::string last;
+    for (const auto& m : d.modes) {
+      char line[96];
+      std::snprintf(line, sizeof(line), "  %dx%d  %.2f-%.2f fps", m.width,
+                    m.height, m.minFps, m.maxFps);
+      if (line != last) std::printf("%s\n", line);
+      last = line;
+    }
+  }
+  return 0;
+}
+
 int usage() {
   std::printf(
       "Frame Ferret %s — a virtual capture card.\n"
@@ -505,6 +588,7 @@ int usage() {
       "  interfaces              List NICs available for binding, with speed\n"
       "  kinds                   List node kinds and the directions each takes\n"
       "  screens                 List displays and windows available to capture\n"
+      "  cameras                 List cameras and USB capture devices\n"
       "  diagnostics [--config <file>]\n"
       "                          Write a diagnostics bundle and print its path\n"
       "  version                 Print the version\n"
@@ -535,6 +619,7 @@ int dispatch(int argc, char** argv) {
   if (cmd == "interfaces") return cmdInterfaces();
   if (cmd == "kinds") return cmdKinds();
   if (cmd == "screens") return cmdScreens();
+  if (cmd == "cameras") return cmdCameras();
   if (cmd == "selftest") return cmdSelftest();
   if (cmd == "sources") {
     std::string protocol;

@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "app/ndi_router.h"
 #include "app/node.h"
 
 namespace ferret {
@@ -22,6 +23,14 @@ struct AppConfig {
   /// sink id -> source id. A sink absent from this map is deliberately
   /// unrouted, which is a valid state, not an error.
   std::map<std::string, std::string> routes;
+
+  /// Virtual NDI sources, each with its buttons. See NdiRouterSet.
+  std::vector<RouterConfig> routers;
+
+  /// Whether `nodeId` feeds something, which is how a transport node's
+  /// direction is decided. A router input's `from` counts: that node may feed
+  /// nothing until its button is pressed.
+  bool usedAsSource(const std::string& nodeId) const;
 };
 
 /// Parses `text` as JSON into `out`.

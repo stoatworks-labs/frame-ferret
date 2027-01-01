@@ -1,5 +1,7 @@
 #include "control/web_assets.h"
 
+#include "control/show_page.h"
+
 #include <cstring>
 #include <string>
 #include <vector>
@@ -19,8 +21,7 @@ std::string page() { return std::string(kControlPageHtml); }
 /// sat on "connecting" with a black preview and nothing in any log. A NUL also
 /// makes grep treat the file as binary and return nothing, which sends the
 /// hunt in entirely the wrong direction.
-void thereAreNoStrayControlBytes() {
-  const char* raw = kControlPageHtml;
+void thereAreNoStrayControlBytes(const char* raw) {
   const size_t declared = std::strlen(raw);
 
   CHECK(declared > 2000);
@@ -113,8 +114,23 @@ void thePreviewIsCacheBusted() {
   CHECK(p.find("setInterval") != std::string::npos);
 }
 
+/// The show page, held to the same standard. Its fields come from
+/// ControlApi::handleRouters.
+void theShowPageIsWhole() {
+  const std::string p = kShowPageHtml;
+  CHECK(p.rfind("<!doctype html>", 0) == 0);
+  CHECK(p.find("</script>\n</body>\n</html>") != std::string::npos);
+  const char* needed[] = {"/api/routers", "/api/router\"", "sources",
+                          "available",    "unavailable",   "waitingFor",
+                          "present",      "connections",   "ready",
+                          "active",       "reason",        "data-input"};
+  for (const char* n : needed) CHECK(p.find(n) != std::string::npos);
+}
+
 void run() {
-  thereAreNoStrayControlBytes();
+  thereAreNoStrayControlBytes(kControlPageHtml);
+  thereAreNoStrayControlBytes(kShowPageHtml);
+  theShowPageIsWhole();
   itIsAWholeHtmlDocument();
   tagsAreBalanced();
   everyEndpointThePageCallsIsReal();

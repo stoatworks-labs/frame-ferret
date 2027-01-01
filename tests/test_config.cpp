@@ -173,7 +173,53 @@ void theSelftestConfigIsSelfContained() {
   CHECK(hasSink);
 }
 
+/// A router's inputs refer to nodes, so most of what can be wrong with one is a
+/// reference that would otherwise only fail when the button is pressed.
+void routersAreChecked() {
+  AppConfig cfg;
+  std::string err;
+  auto with = [](const std::string& inputs, const std::string& extra = "") {
+    return R"({"nodes":[{"id":"bars","kind":"test"},
+      {"id":"program","kind":"ndi","target":"Program"},
+      {"id":"feed","kind":"ndi","target":"Elsewhere"}],
+      "routers":[{"id":"room1","name":"Room 1 Screens")" +
+           extra + R"(,"inputs":[)" + inputs + "]}]}";
+  };
+  const std::string cam = R"({"id":"cam","label":"Camera","source":"CAM1"})";
+
+  CHECK(parseConfig(
+      with(cam + R"(,{"id":"v","output":"program","from":"feed"})",
+           R"(,"initial":"cam")"),
+      &cfg, err));
+  CHECK_EQ(cfg.routers.size(), size_t{1});
+  CHECK_EQ(cfg.routers[0].inputs[0].label, std::string("Camera"));
+  CHECK_EQ(cfg.routers[0].inputs[1].label, std::string("v"));
+  // Feeds nothing in "routes", but a button needs it as a receiver.
+  CHECK(cfg.usedAsSource("feed"));
+  CHECK(!cfg.usedAsSource("program"));
+
+  const std::string bad[] = {
+      with(""),
+      with(cam + "," + cam),
+      with(R"({"id":"x"})"),
+      with(R"({"id":"x","source":"CAM1","output":"program"})"),
+      with(R"({"id":"x","source":"CAM1","from":"bars"})"),
+      with(R"({"id":"x","output":"bars"})"),
+      with(R"({"id":"x","output":"program","from":"ghost"})"),
+      with(R"({"id":"x","output":"program","from":"program"})"),
+      with(cam, R"(,"initial":"ghost")"),
+      R"({"routers":[{"id":"r","name":"Program","inputs":[{"id":"c","source":"C"}]}],
+          "nodes":[{"id":"program","kind":"ndi","target":"Program"}]})",
+  };
+  for (const auto& text : bad) {
+    err.clear();
+    CHECK(!parseConfig(text, &cfg, err));
+    CHECK(!err.empty());
+  }
+}
+
 void run() {
+  routersAreChecked();
   aGoodConfigLoadsEverything();
   badConfigsAreRejectedWithAUsefulMessage();
   duplicateIdsAreFatal();

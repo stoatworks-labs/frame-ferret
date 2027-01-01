@@ -6,20 +6,20 @@ using namespace ferret;
 
 namespace {
 
-Router twoByTwo() {
-  Router r;
+/// Filled in place: a Router holds a mutex, so it cannot be returned.
+void twoByTwo(Router& r) {
   r.addSource("cam", PixelFormat::uyvy8);
   r.addSource("desk", PixelFormat::bgra8);
   // A DeckLink takes 4:2:2 natively and nothing else.
   r.addSink("sdi", {PixelFormat::v210, PixelFormat::uyvy8});
   // A Syphon server converts internally, so it accepts anything.
   r.addSink("syphon", {});
-  return r;
 }
 
 /// The invariant: one action per sink, every time, whatever the state.
 void everySinkIsAlwaysPlanned() {
-  Router r = twoByTwo();
+  Router r;
+  twoByTwo(r);
   CHECK_EQ(r.plan().size(), size_t{2});
 
   std::string err;
@@ -36,7 +36,8 @@ void everySinkIsAlwaysPlanned() {
 /// The four distinct roads to black, each with its own reason. An operator
 /// staring at a black output should be told which one it is.
 void blackAlwaysCarriesAReason() {
-  Router r = twoByTwo();
+  Router r;
+  twoByTwo(r);
   std::string err;
 
   // 1. Nothing routed.
@@ -71,7 +72,8 @@ void blackAlwaysCarriesAReason() {
 }
 
 void copyWhenTheSinkTakesTheNativeFormat() {
-  Router r = twoByTwo();
+  Router r;
+  twoByTwo(r);
   std::string err;
   CHECK(r.route("sdi", "cam", err));  // cam is uyvy8, sdi accepts uyvy8
   r.setSourceConnected("cam", true);
@@ -84,7 +86,8 @@ void copyWhenTheSinkTakesTheNativeFormat() {
 }
 
 void convertPicksTheSinksFirstPreference() {
-  Router r = twoByTwo();
+  Router r;
+  twoByTwo(r);
   std::string err;
   CHECK(r.route("sdi", "desk", err));  // desk is bgra8, sdi takes neither
   r.setSourceConnected("desk", true);
@@ -101,7 +104,8 @@ void convertPicksTheSinksFirstPreference() {
 /// A sink with an empty accepts list converts internally, so anything is a
 /// copy as far as the router is concerned.
 void anAcceptEverythingSinkIsAlwaysACopy() {
-  Router r = twoByTwo();
+  Router r;
+  twoByTwo(r);
   std::string err;
   CHECK(r.route("syphon", "cam", err));
   r.setSourceConnected("cam", true);
@@ -114,7 +118,8 @@ void anAcceptEverythingSinkIsAlwaysACopy() {
 }
 
 void oneSourceCanFeedManySinks() {
-  Router r = twoByTwo();
+  Router r;
+  twoByTwo(r);
   std::string err;
   CHECK(r.route("sdi", "cam", err));
   CHECK(r.route("syphon", "cam", err));
@@ -128,7 +133,8 @@ void oneSourceCanFeedManySinks() {
 }
 
 void badRoutesAreRejectedNotStored() {
-  Router r = twoByTwo();
+  Router r;
+  twoByTwo(r);
   std::string err;
 
   CHECK(!r.route("nosuchsink", "cam", err));
@@ -143,7 +149,8 @@ void badRoutesAreRejectedNotStored() {
 }
 
 void clearingARouteIsNotAnError() {
-  Router r = twoByTwo();
+  Router r;
+  twoByTwo(r);
   std::string err;
   CHECK(r.route("sdi", "cam", err));
   CHECK(r.route("sdi", "", err));
