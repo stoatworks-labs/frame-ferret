@@ -37,6 +37,7 @@ enum class NodeKind {
   applicationCapture,
   sharedSurfaceIn,  ///< Syphon (macOS) / Spout (Windows) client.
   virtualDisplay,   ///< A display we present to the OS and then capture.
+  cameraIn,         ///< A camera or USB capture device plugged in here.
 
   // Sink-only: things that present to this machine or to hardware.
   uvcCamera,         ///< The virtual capture device other apps see.

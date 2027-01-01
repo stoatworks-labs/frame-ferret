@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cstdlib>
 #include <cstring>
+#include <map>
 #include <mutex>
 
 #include "core/convert.h"
@@ -40,6 +41,14 @@ struct Api {
   void (*send_destroy)(void*) = nullptr;
   void (*send_send_video_v2)(void*, const VideoFrameV2*) = nullptr;
   void (*send_send_audio_v3)(void*, const AudioFrameV3*) = nullptr;
+  const SourceRef* (*send_get_source_name)(void*) = nullptr;
+
+  void* (*routing_create)(const RoutingCreate*) = nullptr;
+  void (*routing_destroy)(void*) = nullptr;
+  bool (*routing_change)(void*, const SourceRef*) = nullptr;
+  bool (*routing_clear)(void*) = nullptr;
+  int (*routing_get_no_connections)(void*, uint32_t) = nullptr;
+  const SourceRef* (*routing_get_source_name)(void*) = nullptr;
 };
 
 // How long a receiver listens for its source before the node fails. Only a
@@ -151,6 +160,18 @@ bool loadRuntime(std::string& error) {
   // Optional — only used for reporting, so a runtime without it still works.
   g_lib.symbol("NDIlib_version", g_api.version);
   g_lib.symbol("NDIlib_recv_get_no_connections", g_api.recv_get_no_connections);
+
+  // Only the routers need these, so a runtime without them loses the routers
+  // and nothing else. makeNdiRoute checks.
+  g_lib.symbol("NDIlib_send_get_source_name", g_api.send_get_source_name);
+  g_lib.symbol("NDIlib_routing_create", g_api.routing_create);
+  g_lib.symbol("NDIlib_routing_destroy", g_api.routing_destroy);
+  g_lib.symbol("NDIlib_routing_change", g_api.routing_change);
+  g_lib.symbol("NDIlib_routing_clear", g_api.routing_clear);
+  g_lib.symbol("NDIlib_routing_get_no_connections",
+               g_api.routing_get_no_connections);
+  g_lib.symbol("NDIlib_routing_get_source_name",
+               g_api.routing_get_source_name);
 
   if (!g_api.initialize()) {
     // The documented reason is an unsupported CPU (NDI needs SSE4.2 on x86).
@@ -308,12 +329,29 @@ class NdiSource : public Source {
 // ---------------------------------------------------------------------------
 // Sender
 // ---------------------------------------------------------------------------
+
+/// Node id -> the full NDI name it sends as, for ndiSenderName().
+std::mutex g_sendersMutex;
+std::map<std::string, std::string> g_senders;
+
 class NdiSink : public Sink {
  public:
   NdiSink(NodeConfig config, void* send, std::string name)
-      : config_(std::move(config)), send_(send), name_(std::move(name)) {}
+      : config_(std::move(config)), send_(send), name_(std::move(name)) {
+    const SourceRef* self = g_api.send_get_source_name
+                                ? g_api.send_get_source_name(send_)
+                                : nullptr;
+    if (self && self->p_ndi_name) {
+      std::lock_guard<std::mutex> lock(g_sendersMutex);
+      g_senders[config_.id] = self->p_ndi_name;
+    }
+  }
 
   ~NdiSink() override {
+    {
+      std::lock_guard<std::mutex> lock(g_sendersMutex);
+      g_senders.erase(config_.id);
+    }
     if (send_) g_api.send_destroy(send_);
   }
 
@@ -414,6 +452,34 @@ class NdiSink : public Sink {
   uint64_t frames_ = 0;
 };
 
+// ---------------------------------------------------------------------------
+// Routing: a virtual source that redirects its receivers
+// ---------------------------------------------------------------------------
+class NdiRouteImpl : public NdiRoute {
+ public:
+  explicit NdiRouteImpl(void* route) : route_(route) {
+    const SourceRef* self = g_api.routing_get_source_name(route_);
+    if (self && self->p_ndi_name) name_ = self->p_ndi_name;
+  }
+  ~NdiRouteImpl() override { g_api.routing_destroy(route_); }
+
+  bool point(const NdiSourceInfo& source) override {
+    SourceRef ref;
+    ref.p_ndi_name = source.name.c_str();
+    ref.p_url_address = source.url.empty() ? nullptr : source.url.c_str();
+    return g_api.routing_change(route_, &ref);
+  }
+  bool clear() override { return g_api.routing_clear(route_); }
+  int connections() override {
+    return g_api.routing_get_no_connections(route_, 0);
+  }
+  std::string publishedName() const override { return name_; }
+
+ private:
+  void* route_;
+  std::string name_;
+};
+
 }  // namespace
 
 // ---------------------------------------------------------------------------
@@ -478,6 +544,59 @@ std::vector<std::string> ndiListSources(unsigned waitMs, std::string& error) {
 
   g_api.find_destroy(finder);
   return out;
+}
+
+std::string ndiSenderName(const std::string& nodeId) {
+  std::lock_guard<std::mutex> lock(g_sendersMutex);
+  const auto it = g_senders.find(nodeId);
+  return it == g_senders.end() ? std::string() : it->second;
+}
+
+std::unique_ptr<NdiRoute> makeNdiRoute(const std::string& name,
+                                       std::string& error) {
+  if (!loadRuntime(error)) return nullptr;
+  if (!g_api.routing_create || !g_api.routing_destroy ||
+      !g_api.routing_change || !g_api.routing_clear ||
+      !g_api.routing_get_no_connections || !g_api.routing_get_source_name) {
+    error = "the NDI runtime at " + g_lib.loadedPath() +
+            " has no routing support; install NDI 5 or later";
+    return nullptr;
+  }
+  RoutingCreate create;
+  create.p_ndi_name = name.c_str();
+  void* route = g_api.routing_create(&create);
+  if (!route) {
+    error = "NDIlib_routing_create failed for \"" + name + "\"";
+    return nullptr;
+  }
+  return std::make_unique<NdiRouteImpl>(route);
+}
+
+std::function<std::vector<NdiSourceInfo>(unsigned)> ndiSourceWatch(
+    std::string& error) {
+  if (!loadRuntime(error)) return nullptr;
+  FindCreate create;
+  create.show_local_sources = true;
+  void* raw = g_api.find_create_v2(&create);
+  if (!raw) {
+    error = "NDIlib_find_create_v2 failed";
+    return nullptr;
+  }
+  std::shared_ptr<void> finder(raw, [](void* f) { g_api.find_destroy(f); });
+  return [finder](unsigned ms) {
+    g_api.find_wait_for_sources(finder.get(), ms);
+    uint32_t count = 0;
+    const SourceRef* sources =
+        g_api.find_get_current_sources(finder.get(), &count);
+    std::vector<NdiSourceInfo> out;
+    for (uint32_t i = 0; i < count; ++i) {
+      if (!sources[i].p_ndi_name) continue;
+      out.push_back({sources[i].p_ndi_name, sources[i].p_url_address
+                                                ? sources[i].p_url_address
+                                                : ""});
+    }
+    return out;
+  };
 }
 
 std::unique_ptr<Source> makeNdiSource(const NodeConfig& config,

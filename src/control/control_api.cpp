@@ -7,6 +7,7 @@
 #include <fstream>
 #include <sstream>
 
+#include "control/show_page.h"
 #include "control/web_assets.h"
 #include "core/json.h"
 #include "diag/diag.h"
@@ -36,11 +37,13 @@ std::string levelName(diag::Level level) {
 ControlApi::ControlApi(Engine& engine, const AppConfig& config,
                        std::vector<NodeFailure> failures,
                        std::vector<NodeFailure> warnings,
-                       std::vector<PreviewSink*> previews)
+                       std::vector<PreviewSink*> previews,
+                       NdiRouterSet& routers)
     : engine_(engine),
       config_(config),
       failures_(std::move(failures)),
-      warnings_(std::move(warnings)) {
+      warnings_(std::move(warnings)),
+      routers_(routers) {
   for (auto* p : previews) {
     if (p) previews_[p->id()] = p;
   }
@@ -54,6 +57,15 @@ void ControlApi::handle(const HttpServer::Request& request,
     response.contentType = "text/html; charset=utf-8";
     response.body = kControlPageHtml;
     return;
+  }
+  if (path == "/show") {
+    response.contentType = "text/html; charset=utf-8";
+    response.body = kShowPageHtml;
+    return;
+  }
+  if (path == "/api/routers") return handleRouters(response);
+  if (path == "/api/router" && request.method == "POST") {
+    return handleRouterSelect(request, response);
   }
   if (path == "/api/state") return handleState(response);
   if (path == "/api/interfaces") return handleInterfaces(response);
@@ -245,6 +257,81 @@ void ControlApi::handleRoute(const HttpServer::Request& request,
   ok.set("sink", json::Value(sink));
   ok.set("source", json::Value(source));
   response.json(ok.serialize());
+}
+
+void ControlApi::handleRouters(HttpServer::Response& response) const {
+  auto list = json::Value::array();
+  for (const auto& r : routers_.status()) {
+    auto v = json::Value::object();
+    v.set("id", json::Value(r.id));
+    v.set("name", json::Value(r.name));
+    v.set("publishedName", json::Value(r.publishedName));
+    v.set("available", json::Value(r.unavailable.empty()));
+    v.set("unavailable", json::Value(r.unavailable));
+    v.set("source", json::Value(r.source));
+    v.set("present", json::Value(r.present));
+    v.set("waitingFor", json::Value(r.waitingFor));
+    v.set("connections", json::Value(r.connections));
+    auto inputs = json::Value::array();
+    for (const auto& i : r.inputs) {
+      auto n = json::Value::object();
+      n.set("id", json::Value(i.id));
+      n.set("label", json::Value(i.label));
+      n.set("ready", json::Value(i.ready));
+      n.set("active", json::Value(i.active));
+      n.set("reason", json::Value(i.reason));
+      inputs.push(std::move(n));
+    }
+    v.set("inputs", std::move(inputs));
+    list.push(std::move(v));
+  }
+  auto sources = json::Value::array();
+  for (const auto& s : routers_.sources()) sources.push(json::Value(s));
+
+  auto out = json::Value::object();
+  out.set("routers", std::move(list));
+  out.set("sources", std::move(sources));
+  response.json(out.serialize(true));
+}
+
+void ControlApi::handleRouterSelect(const HttpServer::Request& request,
+                                    HttpServer::Response& response) {
+  // "input" may be empty on purpose (point at nothing), so what matters is
+  // whether it was given at all.
+  std::string router = request.param("router");
+  const std::string absent(1, '\x01');
+  std::string input = request.param("input", absent);
+  std::string source = request.param("source");
+  if (!request.body.empty()) {
+    auto parsed = json::parse(request.body);
+    if (!parsed || !parsed->isObject()) {
+      response.error(400, "the body is not a JSON object");
+      return;
+    }
+    if (parsed->has("router")) router = (*parsed)["router"].asString();
+    if (parsed->has("input")) input = (*parsed)["input"].asString();
+    if (parsed->has("source")) source = (*parsed)["source"].asString();
+  }
+  if (router.empty() || (input == absent && source.empty())) {
+    response.error(400, "needs \"router\" and either \"input\" or \"source\"");
+    return;
+  }
+
+  std::string error;
+  const bool ok = source.empty() ? routers_.select(router, input, error)
+                                 : routers_.selectSource(router, source, error);
+  if (!ok) {
+    // 409: the request was fine, the network is not in a state to do it. The
+    // router is still where it was.
+    diag::warn("router %s: %s", router.c_str(), error.c_str());
+    response.error(409, error);
+    return;
+  }
+  diag::info("router %s -> %s", router.c_str(),
+             !source.empty() ? source.c_str()
+             : input.empty() ? "nothing"
+                             : input.c_str());
+  handleRouters(response);
 }
 
 void ControlApi::handleMute(const HttpServer::Request& request,

@@ -13,7 +13,7 @@ it is the whole mental model.
 This section is the most important one in the file. Keep it honest, and never
 upgrade "compiles" to "works".
 
-**Built, tested and run on this machine** — 922 checks across 15 binaries (run 2026-11-27; the
+**Built, tested and run on this machine** — 1075 checks across 18 binaries (run 2027-01-01; the
 interfaces suite's count depends on the machine, 73 here):
 
 - The crosspoint `Router` and its plan-every-sink invariant — 36 checks.
@@ -188,6 +188,22 @@ proven to reject the 10.11 copy inside the NDI SDK's examples.
 - **The signed macOS builds load NDI and OMT — from v0.3.0's re-sign on.**
   Every earlier signed Mac build, CLI and launcher alike, could not: see the
   library-validation trap below.
+
+- **NDI routers, switched under a live receiver (2027-01-01).** One Mac, NDI
+  6.3.2. `tools/ndi_route_probe.c` (real SDK headers, linked to libndi, none of
+  this code) held one connection to the virtual source while it moved between a
+  sender in another process and this process's own: gaps of 9 to 20 ms at 50
+  fps, no black, two runs. Killing the remote sender and starting it again
+  brought the picture back with no press, about 3.2 s after the last frame.
+  **Never run with a hardware decoder**, and built but not run on Windows.
+
+- **Camera input on macOS (`uvc-in`), with one virtual device (2027-01-01).**
+  OBS's virtual camera (BGRA, 1080p60, its still placeholder) into a preview
+  and an NDI sender: the picture upright and whole, 402 frames in 8 s received
+  by `ndi_route_probe`, no gap over 60 ms. With the named device missing it
+  sent black with the reason and did not open the laptop's camera.
+  **Never run with real hardware**: not an ATEM, not any MJPEG or YCbCr device,
+  not an unplug and replug, and colour has not been measured.
 
 **Not written at all.** ST 2110-30 audio and -40 ancillary, DeckLink *capture*,
 Spout, the HTML output, both virtual cameras, and window and application
@@ -398,6 +414,19 @@ Carried forward from the fleet, because these will be hit again here.
   `taskkill /f` sends no mDNS goodbye, mDNSResponder keeps the PTR (TTL 4500 s),
   and libndi lists one name per ip:port, so the NEXT sender on that port shows
   under the dead one's name. `dns-sd -B _ndi._tcp` shows the truth.
+- **An NDI router is not a sink and is not on the crosspoint.** No frame passes
+  through it: libndi redirects the receivers. It sits beside the engine in
+  `app/ndi_router`, and its rule is that a press which cannot work changes
+  nothing, so the screens keep the picture they have.
+- **A camera request is judged by the app that started the engine.** Under a
+  process with no camera usage string or entitlement, macOS answers at once,
+  shows nobody a prompt and leaves the status undecided. It is not a denial
+  and not an unanswered prompt, and `CameraInput::requestPermission` says so.
+  The signed engine is a loose binary inside the launcher, and the fleet signer
+  gives those the library-validation exception only, not the camera
+  entitlement, so **a signed release cannot be assumed to open a camera**.
+- **Inside a `Source`, `id` is the method, not the Objective-C type.** `(id)x`
+  in a class body fails with "expected ']'".
 - **A transport node's direction comes from the routes, not its kind.** `ndi`
   can be either, so the control API asks the engine which it was actually built
   as; inferring from the kind renders an NDI receiver as a sink too.

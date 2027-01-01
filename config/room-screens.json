@@ -1,0 +1,22 @@
+{
+  "rate": "50",
+  "control": { "bind": "127.0.0.1", "port": 8740 },
+  "nodes": [
+    { "id": "powerpoint", "kind": "display", "label": "PowerPoint", "target": "1", "width": 1920, "height": 1080, "rate": "50" },
+    { "id": "atem", "kind": "uvc-in", "label": "ATEM", "target": "Blackmagic Design", "width": 1920, "height": 1080, "rate": "50" },
+    { "id": "program", "kind": "ndi", "label": "Program", "target": "Room 1 Program", "width": 1920, "height": 1080, "rate": "50" }
+  ],
+  "routes": { "program": "powerpoint" },
+  "routers": [
+    {
+      "id": "room1",
+      "name": "Room 1 Screens",
+      "initial": "powerpoint",
+      "inputs": [
+        { "id": "camera", "label": "Camera", "source": "CAM1" },
+        { "id": "powerpoint", "label": "PowerPoint", "output": "program", "from": "powerpoint" },
+        { "id": "atem", "label": "ATEM", "output": "program", "from": "atem" }
+      ]
+    }
+  ]
+}

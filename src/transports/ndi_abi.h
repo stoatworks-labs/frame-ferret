@@ -181,6 +181,17 @@ static_assert(offsetof(RecvCreateV3, bandwidth) == 20, "");
 static_assert(offsetof(RecvCreateV3, allow_video_fields) == 24, "");
 static_assert(offsetof(RecvCreateV3, p_ndi_recv_name) == 32, "");
 
+/// NDIlib_routing_create_t: a virtual source that carries no frames of its own
+/// and sends receivers to another source instead.
+struct RoutingCreate {
+  const char* p_ndi_name = nullptr;
+  const char* p_groups = nullptr;
+};
+static_assert(sizeof(RoutingCreate) == 16,
+              "NDIlib_routing_create_t is 16 bytes");
+static_assert(offsetof(RoutingCreate, p_ndi_name) == 0, "");
+static_assert(offsetof(RoutingCreate, p_groups) == 8, "");
+
 // A pointer size other than 8 invalidates every offset above.
 static_assert(sizeof(void*) == 8, "the pinned NDI offsets assume 64-bit");
 

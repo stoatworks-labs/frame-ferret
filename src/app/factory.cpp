@@ -1,5 +1,6 @@
 #include "app/factory.h"
 
+#include "sources/camera_input.h"
 #include "sources/screen_capture.h"
 #include "sources/test_pattern.h"
 #include "sources/virtual_display.h"
@@ -26,6 +27,7 @@ bool isImplemented(NodeKind kind) {
     case NodeKind::windowCapture:
     case NodeKind::applicationCapture:
     case NodeKind::virtualDisplay:
+    case NodeKind::cameraIn:
       return true;
     default:
       return false;
@@ -145,11 +147,25 @@ bool buildNodes(const AppConfig& config, Engine& engine,
         break;
       }
 
-      case NodeKind::st2110: {
-        bool usedAsSource = false;
-        for (const auto& [sinkId, sourceId] : config.routes) {
-          if (sourceId == node.id) usedAsSource = true;
+      case NodeKind::cameraIn: {
+        auto source = makeCameraSource(node, reason);
+        if (!source) {
+          failures.push_back({node.id, reason});
+          continue;
         }
+        // Not a failure: the source waits for it. But say so now, with the
+        // names that are there, rather than leave a black output to explain.
+        std::string missing;
+        if (matchCamera(node.target, CameraInput::list(), missing) < 0) {
+          warnings.push_back({node.id, missing + ". Waiting for it"});
+        }
+        engine.addSource(std::move(source), PixelFormat::uyvy8);
+        ++built;
+        break;
+      }
+
+      case NodeKind::st2110: {
+        const bool usedAsSource = config.usedAsSource(node.id);
         if (usedAsSource) {
           auto source = makeSt2110Source(node, reason);
           if (!source) {
@@ -173,10 +189,7 @@ bool buildNodes(const AppConfig& config, Engine& engine,
       case NodeKind::srt: {
         // Direction from the routes, as for NDI and OMT: a node named as some
         // sink's source is a receiver, anything else is a sender.
-        bool usedAsSource = false;
-        for (const auto& [sinkId, sourceId] : config.routes) {
-          if (sourceId == node.id) usedAsSource = true;
-        }
+        const bool usedAsSource = config.usedAsSource(node.id);
         if (usedAsSource) {
           auto source = makeSrtSource(node, reason);
           if (!source) {
@@ -219,10 +232,7 @@ bool buildNodes(const AppConfig& config, Engine& engine,
       }
 
       case NodeKind::omt: {
-        bool usedAsSource = false;
-        for (const auto& [sinkId, sourceId] : config.routes) {
-          if (sourceId == node.id) usedAsSource = true;
-        }
+        const bool usedAsSource = config.usedAsSource(node.id);
 
         if (usedAsSource) {
           auto source = makeOmtSource(node, reason);
@@ -249,10 +259,7 @@ bool buildNodes(const AppConfig& config, Engine& engine,
         // named as some sink's source is a receiver, anything else is a
         // sender. That keeps "a protocol is just a port on a router" true in
         // the config as well as in the code.
-        bool usedAsSource = false;
-        for (const auto& [sinkId, sourceId] : config.routes) {
-          if (sourceId == node.id) usedAsSource = true;
-        }
+        const bool usedAsSource = config.usedAsSource(node.id);
 
         if (usedAsSource) {
           auto source = makeNdiSource(node, reason);
@@ -294,7 +301,9 @@ bool buildNodes(const AppConfig& config, Engine& engine,
     }
   }
 
-  if (built == 0) {
+  // Routers alone are a whole show: they switch other machines' sources and
+  // carry no frames, so there may be nothing here to build.
+  if (built == 0 && config.routers.empty()) {
     error =
         "no nodes could be built — every node in the config is either disabled "
         "or not implemented in this build";

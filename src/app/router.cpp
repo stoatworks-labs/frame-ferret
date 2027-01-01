@@ -5,14 +5,17 @@
 namespace ferret {
 
 void Router::addSource(const std::string& id, PixelFormat nativeFormat) {
+  std::lock_guard<std::mutex> lock(mutex_);
   sources_[id].nativeFormat = nativeFormat;
 }
 
 void Router::addSink(const std::string& id, std::vector<PixelFormat> accepts) {
+  std::lock_guard<std::mutex> lock(mutex_);
   sinks_[id].accepts = std::move(accepts);
 }
 
 bool Router::removeSource(const std::string& id) {
+  std::lock_guard<std::mutex> lock(mutex_);
   if (sources_.erase(id) == 0) return false;
   // Any sink pointed at it becomes unrouted, which plan() then reports as
   // "no source routed" — the honest state — rather than as a dangling route.
@@ -23,11 +26,13 @@ bool Router::removeSource(const std::string& id) {
 }
 
 bool Router::removeSink(const std::string& id) {
+  std::lock_guard<std::mutex> lock(mutex_);
   return sinks_.erase(id) > 0;
 }
 
 bool Router::route(const std::string& sinkId, const std::string& sourceId,
                    std::string& error) {
+  std::lock_guard<std::mutex> lock(mutex_);
   auto sink = sinks_.find(sinkId);
   if (sink == sinks_.end()) {
     error = "no such sink: " + sinkId;
@@ -42,16 +47,25 @@ bool Router::route(const std::string& sinkId, const std::string& sourceId,
 }
 
 std::string Router::routedSource(const std::string& sinkId) const {
+  std::lock_guard<std::mutex> lock(mutex_);
   auto it = sinks_.find(sinkId);
   return it == sinks_.end() ? std::string() : it->second.routedFrom;
 }
 
 void Router::setSourceConnected(const std::string& id, bool connected) {
+  std::lock_guard<std::mutex> lock(mutex_);
   auto it = sources_.find(id);
   if (it != sources_.end()) it->second.connected = connected;
 }
 
+bool Router::sourceConnected(const std::string& id) const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  auto it = sources_.find(id);
+  return it != sources_.end() && it->second.connected;
+}
+
 std::vector<RouteAction> Router::plan() const {
+  std::lock_guard<std::mutex> lock(mutex_);
   std::vector<RouteAction> out;
   out.reserve(sinks_.size());
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <map>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -52,9 +53,11 @@ class Router {
   bool removeSink(const std::string& id);
 
   bool hasSource(const std::string& id) const {
+    std::lock_guard<std::mutex> lock(mutex_);
     return sources_.find(id) != sources_.end();
   }
   bool hasSink(const std::string& id) const {
+    std::lock_guard<std::mutex> lock(mutex_);
     return sinks_.find(id) != sinks_.end();
   }
 
@@ -68,11 +71,19 @@ class Router {
 
   /// Live connection state, pushed in by the frame loop each tick.
   void setSourceConnected(const std::string& id, bool connected);
+  /// False for an unknown source too.
+  bool sourceConnected(const std::string& id) const;
 
   /// The global mute. Mutes to black; it does *not* tear down routes, so
   /// unmuting restores the previous crosspoint exactly.
-  void setMuted(bool muted) { muted_ = muted; }
-  bool muted() const { return muted_; }
+  void setMuted(bool muted) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    muted_ = muted;
+  }
+  bool muted() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return muted_;
+  }
 
   /// One entry per sink, every tick, whatever the routing or connection state
   /// says. Never fewer.
@@ -85,8 +96,14 @@ class Router {
   /// `black` action rather than an absent one.
   std::vector<RouteAction> plan() const;
 
-  size_t sourceCount() const { return sources_.size(); }
-  size_t sinkCount() const { return sinks_.size(); }
+  size_t sourceCount() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return sources_.size();
+  }
+  size_t sinkCount() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return sinks_.size();
+  }
 
  private:
   struct SourceState {
@@ -97,6 +114,11 @@ class Router {
     std::vector<PixelFormat> accepts;
     std::string routedFrom;
   };
+
+  // Routes are changed from the control server's threads while the frame loop
+  // reads them for plan(). Held only for a map lookup or one pass over the
+  // sinks, never while a sink is being served.
+  mutable std::mutex mutex_;
 
   // Ordered so that plan() is deterministic across runs. A map keyed on the
   // user's own ids also means the control API and the plan agree on ordering,

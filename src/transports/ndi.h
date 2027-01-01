@@ -1,9 +1,11 @@
 #pragma once
 
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
 
+#include "app/ndi_router.h"
 #include "app/node.h"
 
 namespace ferret {
@@ -46,6 +48,20 @@ std::unique_ptr<Source> makeNdiSource(const NodeConfig& config,
 /// A sender. `config.target` is the NDI source name to publish; it defaults to
 /// the node's id.
 std::unique_ptr<Sink> makeNdiSink(const NodeConfig& config, std::string& error);
+
+/// The full NDI name ("MACHINE (Source)") the `ndi` node `nodeId` is sending
+/// as. Empty if that node is not running or is a receiver.
+std::string ndiSenderName(const std::string& nodeId);
+
+/// Publishes a virtual source that redirects its receivers. Null with `error`
+/// when NDI is missing or too old.
+std::unique_ptr<NdiRoute> makeNdiRoute(const std::string& name,
+                                       std::string& error);
+
+/// One finder kept open for as long as the returned function lives. Each call
+/// waits up to that many ms for a change and returns everything visible.
+std::function<std::vector<NdiSourceInfo>(unsigned)> ndiSourceWatch(
+    std::string& error);
 
 /// Whether NDI can honour an interface selector. It cannot: see the note in
 /// ndi.cpp. Exposed so the factory can warn rather than silently ignore the

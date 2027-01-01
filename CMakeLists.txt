@@ -38,6 +38,8 @@ add_library(ferret_core STATIC
   src/sinks/syphon_stub.cpp
   src/app/main_loop.cpp
   src/app/config.cpp
+  src/app/ndi_router.cpp
+  src/sources/camera_input.cpp
   src/app/engine.cpp
   src/app/factory.cpp
   src/app/node.cpp
@@ -78,6 +80,11 @@ if(APPLE)
   target_sources(ferret_core PRIVATE src/sources/screen_capture.mm)
   set_source_files_properties(src/sources/screen_capture.mm PROPERTIES
     COMPILE_OPTIONS "-fobjc-arc")
+  # Cameras and USB capture devices, as a source.
+  target_sources(ferret_core PRIVATE src/sources/camera_input.mm)
+  set_source_files_properties(src/sources/camera_input.mm PROPERTIES
+    COMPILE_OPTIONS "-fobjc-arc")
+  target_link_libraries(ferret_core PUBLIC "-framework AVFoundation")
   # The virtual display: private CGVirtualDisplay, captured as above. The
   # classes are looked up at run time, so nothing extra is linked.
   target_sources(ferret_core PRIVATE src/sources/virtual_display.mm)
@@ -207,7 +214,7 @@ endif()
 # ---------------------------------------------------------------------------
 enable_testing()
 
-foreach(t router rational discovery pixel_format interfaces convert config engine web_assets ndi_abi omt_abi srt st2110 virtual_display)
+foreach(t router rational discovery ndi_router camera_input pixel_format interfaces convert config engine web_assets ndi_abi omt_abi srt st2110 virtual_display)
   add_executable(test_${t} tests/test_${t}.cpp)
   target_link_libraries(test_${t} PRIVATE ferret_core)
   # So a test can assert on the source of a transport it cannot otherwise

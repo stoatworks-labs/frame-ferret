@@ -20,6 +20,7 @@ void layoutsMatchTheRealSdk() {
   CHECK_EQ(sizeof(FindCreate), size_t{24});
   CHECK_EQ(sizeof(SendCreate), size_t{24});
   CHECK_EQ(sizeof(RecvCreateV3), size_t{40});
+  CHECK_EQ(sizeof(RoutingCreate), size_t{16});
 
   // The two the padding catches out. no_samples is at 8 and timecode at 16,
   // not 12 — four bytes of padding sit between them. Getting this wrong is
